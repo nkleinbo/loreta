@@ -1,219 +1,151 @@
-# loreta
+# LORETA
 
-Long Read(-based) T-DNA (insertion) Analysis 
-============================
+**Lo**ng **Re**ad-based **T**-DNA insertion **A**nalysis – a Nextflow workflow that finds and characterises
+T-DNA insertions in whole-genome Oxford Nanopore data of plant insertion lines.
 
-This tool extracts reads containing T-DNA out of a full genome sequencing run of Oxford Nanopore Technologies (ONT) data. 
-It performs basically the following steps:
-- BLAST all reads vs. T-DNA sequences of interest
-- run an assembly using canu with these reads
-- annotate the resulting contigs using the reference sequence of the host species
-- annotate features in all reads
-- if available, you can search for insertions in a complete genome assembly (see 'Example call')
-- create a summary HTML page with PNG images showing the annotation
+LORETA picks the few reads that contain T-DNA out of a full sequencing run, assembles them locally,
+annotates contigs and reads against all sequences you expect (host genome, organelles, T-DNA, vector
+backbone, *Agrobacterium*), and calls the junctions between host genome and insert. The result is an HTML
+report per line with the insertion loci, annotated contigs with the reads mapped to them, and every
+T-DNA read annotated individually – so complex cases (inverted repeats, vector backbone, chromosome
+fusions) can be inspected.
 
-These results can then be inspected. For simple T-DNA insertions, the insertions are usually fully explained by the assembly and/or individual reads.
-Difficult cases might be harder to interpret, for example inverted T-DNA repeats. One repeat is usually of good quality (the downstream one), the other of bad quality. In order to resolve these cases, reads running in both directions need to be identified. 
-Other difficult cases are larger inversions, duplications or translocations, in most of these cases a look on the complete sequencing run will be necessary.
-
-Requirements
-------------
-In order to run the tool, you need to clone the repository:
-```bash
-git clone https://github.com/nkleinbo/loreta
-```
-
-  
-Some additional tools are required. If you are a researcher in Germany, you can apply for a SimpleVM project in the de.NBI cloud, there is a "Nanopore Workbench" image, which contains all necessary tools to run the script.
-
-
-Otherwise you will need to install the following::
-
-* [Python](https://www.python.org/) 3.7 or later
-* [Pillow](https://pypi.org/project/Pillow/)
-* [BLAST+](https://www.ncbi.nlm.nih.gov/books/NBK279690/)
-* [Samtools](http://www.htslib.org/) 
-* [Minimap2](https://github.com/lh3/minimap2)
-* [seqtk](https://github.com/lh3/seqtk)
-* [canu](https://github.com/marbl/canu)
-* [EMBOSS](http://emboss.sourceforge.net/)
-* [bedtools](https://github.com/arq5x/bedtools2)
-* [gnu parallel](https://www.gnu.org/software/parallel/)  
-  
-Finally, you will need files containing reference sequences. If you are analysing [GABI-Kat](https://www.gabi-kat.de/) or [SALK](http://signal.salk.edu/tdna_FAQs.html) lines, you can use the reference files provided in the folder 'references' (gunzip them).
-You need two files:
-- one file containing all T-DNA sequences of interest. This file is used for identification of reads containing T-DNA
-- one file containing all sequences you expect. In the files mentioned above: T-DNA sequences, the vector backbone, *A. thaliana* genome sequence, chondrome (mitochondria), plastome (chloroplast), and *A. tumefaciens* genome sequence. This file is used to annotate the generated contigs and reads.
-
- 
-  
-Example call
-------------
-
-The call is as follows (fill in paths to your files/directories)
-```bash
-python3 run_all.py 
-  -f <path to your data directory, each plant line needs a seperate FASTQ file in this directory>
-  -o <output directory for result files like FASTA files and assemblies>
-  -t <location of the FASTA file with your T-DNA sequences>
-  -a <FASTA file with all your references for annotation>
-  -w <path to a directory, where the html files should be created>
-  -g <path to an assembly, if you have a precomputed assembly of your sequencing run>
+## Workflow
 
 ```
-The script will search for FASTQ files in the data dir (make sure, there is nothing else in it) and run an analysis for each FASTQ file. The prefix of the FASTQ file will serve as folder name for the directories in the result and web directory.
-If you provide assemblies with the -g option, make sure, that your assemblies are all stored as FASTA files in the given directory and that the prefix of the FASTA file matches your FASTQ files. For example: If you have a FASTA assembly file "040A11.fasta" in the assembly directory, you need a corresponding "040A11.fastq" file in the FASTQ directory.
-
-Note that, if you run with -g option, no assemblies of filtered reads are computed.
-
-Configuration
--------------
-  
-The bevaviour of the script can be modified in the file Config.py. First of all, make sure your references are defined (see next paragraph).
-
-### Reference sequences ###
-If you are not using our T-DNA and reference sequence file above, you will need to add the names of your references in the dictionary in Config.py::
-
-    BLAST_FEATURE_MAPPING = {
-        "Agrobacterium_circular": "agrobac",
-        "Agrobacterium_plasmid": "agrobac",
-        "Agrobacterium_linear": "agrobac",
-        "At_Chr1": "plant",
-        "At_Chr2": "plant",
-        "At_Chr3": "plant",
-        "At_Chr4": "plant",
-        "At_Chr5": "plant",
-        "Mitochondria": "mitochondria",
-        "Chloroplast": "chloroplast",
-        "T732": "adapter",
-        "LR32": "adapter",
-        "pAC106_tdna": "tdna",
-        "pAC106_vec": "vector",
-        "pAC161_tdna": "tdna",
-        "pAC161_vec": "vector",
-        "pGABI1_tdna": "tdna",
-        "pGABI1_vec": "vector",
-        "pADIS1_tdna": "tdna",
-        "pADIS1_vec": "vector",
-        "pROK2_vec": "vector",
-        "pRok2_tdna": "tdna",
-        "LB": "LB",
-        "RB": "RB"
-    }
-
-This is to ensure, that each annotated sequence gets the correct colour. Unknown features will get a gray colour. If You need to add all sequence names from your fasta annotation file. For example, if there is a sequence called "genome" which is your plant genome sequence, you need to add "genome": "plant" in this dictionary. If you want to use different colours then the predefined, you can add it in this dictionary::
-
-
-    COLOURS = {
-        "tdna": (200,0,0,1),
-        "vector": (150,0,0,1),
-        "agrobac": (150,0,150,1),
-        "adapter": (100,0,0,1),
-        "plant": (0,200,0,1),
-        "chloroplast": (0,155,0,1),
-        "mitochondria": (0,0,255,1),
-        "LB": (255,0,0,1),
-        "RB": (255,0,0,1),
-        "other: (155,155,155,1)
-    }
-
-... and use its key in the BLAST_FEATURE_MAPPING array.
-
-### Tool behaviour ###
-
-The behaviour of the tool can be modified in several ways.
-
-You can set the verbose mode and the number of CPUs/threads, that the tool can use::
-
-    BE_VERBOSE = True;
-    NO_CPUS = 64;
-    
-The BLAST parameters, if you do not find what you expect. However, the default values should work fine for most cases::
-    
-    BLAST_PARAMS = " -perc_identity 85 -evalue 1e-50"
-
-If you are working with something else then *A. thaliana*, you should change the genome size::
-
-    GENOME_SIZE=145000000
-
-If you want to analyse the reads that do not contain T-DNA sequences you can choose, that the script writes such a file (ending with .notdna.fastq)::
-
-    WRITE_FASTQ_WITHOUT_TDNA = False;
-
-The allowed overlap between BLAST results for the annotation of contigs and the minimum identity for BLAST results::
-
-    ALLOWED_OVERLAP = 10
-    ALLOWED_IDENTITY = 90
-
-You can use corrected reads as input (mostly important for canu parameters)::
-
-    CORRECTED_READS = False
-
-Mapping Cutoffs::
-
-    MAPPING_QUAL_CUTOFF = 60
-    MAPPING_LENGTH_CUTOFF = 200
-
-Then you can choose, whether you want to rerun intermediate steps of the script in every call, RERUN_ALL overwrites all other states, if True::
-
-    RERUN_BLAST = True
-    RERUN_ASSEMBLY = True
-    RERUN_MAPPING = True
-    RECREATE_FASTQ = True
-    RERUN_ALL = True
-
-
-### Visualisation ###
-
-You can change the generated images by changing the following constants in visualisation.py::
-
-    WIDTH = 1600
-    HEIGHT_WITHOUT_MAPPINGS = 100
-    OFFSET = 50
-    OFFSET_TOP = 50
-    OFFSET_MAPPINGS = HEIGHT_WITHOUT_MAPPINGS
-    MAPPING_WIDTH = 2
-    MAPPPING_COLOUR = (0,0,0)
-    MAPPPING_COLOUR_READ = (200,200,200)
-    LINEWIDTH = 5
-    FEATUREWIDTH = 16
-    FONTSIZE = 12
-    ARROW_OFFSET = 4
-    FONT = "fonts/TruenoRg.otf"
-
-However, better leave it as it is. :)
-
-
-### Run in a docker container
-
-There is a Dockerfile available, so you can run the tool inside a docker container as well. To do so, first install docker:
-
-```bash
-sudo apt install docker.io
-```
-You will need the docker file, so just clone the repository:
-
-```bash
-git clone https://github.com/nkleinbo/loreta
-```
-Then build the docker image:
-```bash
-cd loreta
-sudo docker build -t loreta .
+reads ──chunks──BLAST vs T-DNA──> T-DNA reads ──Flye──> contigs ──BLAST vs references──┐
+  │                                │                     └── minimap2 (T-DNA reads) ───┼──> junctions, loci, report
+  │                                └──────────── BLAST vs references ──────────────────┘
+  └── seqkit stats
 ```
 
-Then start the tool, you will need to mount all local directories that contain data into the container. In this example, all our data is in ~/data/ and is mounted to /data in the docker image:
+The T-DNA search is the most expensive step. The reads are split into chunks of `--blast_chunk_size`
+bases (default 500M) that are searched as independent jobs, so the search spreads over all cores of a
+machine or over the nodes of a cluster.
+
+With an existing genome assembly (*assembly mode*), the assembly is searched for T-DNA instead,
+regions ±50 kb around the hits are cut out, annotated, and all reads are mapped to them.
+
+| Step | Tool | Container |
+|---|---|---|
+| read statistics, read extraction | seqkit 2.14 | `quay.io/biocontainers/seqkit` |
+| T-DNA search, annotation | BLAST+ 2.17 | `quay.io/biocontainers/blast` |
+| local assembly | Flye 2.9.7 | `quay.io/biocontainers/flye` |
+| read mapping | minimap2 2.31, samtools 1.24 | `quay.io/biocontainers/mulled-v2-…` |
+| regions, junctions, reports | Python 3.13 (standard library only) | `quay.io/biocontainers/python` |
+
+## Quick start
+
+Requirements: [Nextflow](https://www.nextflow.io/) ≥ 25.10 and Docker or Apptainer/Singularity.
+
 ```bash
-sudo docker run --name loreta_container -v ~/data/:/data/ --rm -i -t loreta bash
-```
-This will start an interactive shell inside the container with your ~/data/ (containing a folder "input_data" with your input data) directory mounted to /data. You can then go on running the tool:
-```bash
-cd loreta
-python3 run_all.py -f /data/input_data/ -o /data/docker_results/ -t references/tdna.fas -a references/all_fasta.fas -w /data/docker_html/
+# self-test with a small bundled data set
+nextflow run nkleinbo/loreta -r nextflow -profile test,docker
+
+# all FASTQ files in a folder, one line per file (file name = sample name)
+nextflow run nkleinbo/loreta -profile docker --input 'data/*.fastq.gz' --outdir results
+
+# samplesheet
+nextflow run nkleinbo/loreta -profile docker --input samples.csv --outdir results
 ```
 
-You could do the sam non interactively with:
-```bash
-sudo docker run --name loreta_container -v ~/data/:/data/ --rm -i -t loreta python3 loreta/run_all.py -f /data/input_data/ -o /data/docker_results/ -t loreta/references/tdna.fas -a loreta/references/all_fasta.fas -w /data/docker_html/
+Add `-resume` to continue an interrupted run without repeating finished steps.
+
+### Samplesheet
+
+```csv
+sample,fastq,assembly
+GK-038B07,data/GK-038B07.fastq.gz,
+GK-040A12,data/GK-040A12.fastq.gz,assemblies/GK-040A12.fasta
 ```
 
+`assembly` is optional. If given, the sample runs in assembly mode (no read assembly).
+
+### Execution profiles
+
+| Profile | Use |
+|---|---|
+| `docker` | containers with Docker |
+| `apptainer` / `singularity` | containers with Apptainer/Singularity (HPC) |
+| `slurm` | submit jobs to SLURM (`--slurm_queue` to choose a partition) |
+| `test` | small bundled data set |
+
+Combine them, e.g. `-profile slurm,apptainer`. Without `slurm` everything runs on the local machine.
+Limit resources with `--max_cpus`, `--max_memory` and `--max_time` (defaults: 16, 64.GB, 48.h). For
+Apptainer, set `NXF_APPTAINER_CACHEDIR` to a shared folder so images are downloaded only once.
+
+## References
+
+The defaults are for [GABI-Kat](https://www.gabi-kat.de/) and SALK lines in *A. thaliana* and are
+included in `assets/references`:
+
+* `--tdna` – T-DNA sequences used to find reads (`tdna.fas.gz`)
+* `--references` – all sequences expected in the reads, used for annotation (`all_fasta.fas.gz`:
+  T-DNAs, vector backbones, *A. thaliana* chromosomes, chloroplast, mitochondria, *A. tumefaciens*)
+* `--feature_map` – tab-separated `sequence<TAB>type` table that assigns each reference sequence a type
+  (`plant`, `tdna`, `vector`, `LB`, `RB`, `agrobac`, `chloroplast`, `mitochondria`, `adapter`). The type
+  determines the colour in the report and which junctions are called (between `plant` and
+  `tdna`/`vector`/`LB`/`RB`). Sequences without an entry are shown as `other`.
+
+For other species or constructs provide your own files with these options; the sequence names in
+`--references` must match the first column of `--feature_map`.
+
+## Parameters
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `--input` | – | samplesheet (`.csv`) or FASTQ glob |
+| `--outdir` | `results` | output folder |
+| `--flye_mode` | `auto` | Flye read type without `--` (`nano-raw`, `nano-hq`, …); `auto` uses `nano-hq` if the T-DNA reads have a mean quality ≥ Q13 (<5 % error, e.g. R10.4), otherwise `nano-raw` |
+| `--flye_args` | `--meta` | additional Flye options |
+| `--blast_chunk_size` | `500M` | bases per BLAST job in the T-DNA search |
+| `--blast_tdna_args` | `-word_size 7 -perc_identity 70 -evalue 1e-50` | BLAST options for the T-DNA search |
+| `--blast_annotate_args` | `-word_size 11 -perc_identity 70 -evalue 1e-50` | BLAST options for the annotation |
+| `--min_identity` | 80 | minimum identity of annotation hits |
+| `--max_overlap` | 20 | allowed overlap (bp) between annotation hits on a contig/read |
+| `--min_mapq` / `--min_map_len` | 20 / 200 | filters for reads mapped to contigs |
+| `--max_junction_gap` | 500 | max. unannotated gap between genome and insert hit |
+| `--junction_window` | 100 | junctions closer than this are clustered |
+| `--locus_window` | 50000 | junction clusters closer than this form one locus |
+| `--min_support` | 2 | reads + contigs needed for a junction to count |
+| `--region_flank` | 50000 | assembly mode: flanks around T-DNA hits |
+| `--genome_size` | 135000000 | used for the coverage estimate only |
+
+## Output
+
+```
+results/
+├── index.html                  overview of all samples and insertion loci
+├── loci.tsv                    all insertion loci
+├── <sample>/
+│   ├── <sample>.report.html    report: loci, annotated contigs with mapped reads, annotated T-DNA reads
+│   ├── <sample>.junctions.tsv  all genome/insert junctions with supporting reads and contigs
+│   ├── <sample>.features.tsv   annotation of contigs and reads (non-overlapping BLAST hits)
+│   ├── <sample>.tdna_reads.fastq.gz
+│   ├── assembly/               Flye contigs, assembly_info, log (or regions in assembly mode)
+│   ├── mapping/                reads mapped to the contigs (BAM, for IGV)
+│   └── blast/                  raw BLAST tables
+└── pipeline_info/              software versions, execution report and timeline
+```
+
+Junction orientation `genome|insert` means the insert follows the reported genome position (towards
+higher coordinates), `insert|genome` that it precedes it. A simple insertion therefore shows up as a
+locus with one junction of each orientation a few bp apart.
+
+## Interpretation
+
+Simple T-DNA insertions are usually fully explained by the contig and the individual reads. Inverted
+T-DNA repeats are harder: often only one copy is of good quality, and reads running through both copies
+are needed to resolve them. Larger inversions, duplications or translocations (several loci on different
+chromosomes sharing the same contig or reads) may need a look at the complete sequencing run or a
+whole-genome assembly (assembly mode).
+
+## Citation
+
+Pucker B, Kleinbölting N, Weisshaar B (2021) Large scale genomic rearrangements in selected
+*Arabidopsis thaliana* T-DNA lines are caused by T-DNA insertion mutagenesis. *BMC Genomics* 22:599.
+https://doi.org/10.1186/s12864-021-07877-8
+
+## License
+
+GPL-3.0-or-later, see [LICENSE](LICENSE).
