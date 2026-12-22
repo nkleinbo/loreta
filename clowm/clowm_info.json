@@ -1,0 +1,15 @@
+{
+  "inputParameters": [
+    "input"
+  ],
+  "outputParameters": [
+    "outdir"
+  ],
+  "resourceParameters": [],
+  "exampleParameters": {
+    "input": "${projectDir}/tests/data/GK-038B07_subset.fastq.gz"
+  },
+  "dois": [
+    "10.1186/s12864-021-07877-8"
+  ]
+}

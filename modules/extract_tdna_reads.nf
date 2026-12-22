@@ -14,7 +14,7 @@ process EXTRACT_TDNA_READS {
 
     script:
     """
-    cat hits/* > ${meta.id}.tdna_hits.tsv
+    cat hits/* > ${meta.id}.tdna_hits.tsv  # BLAST table or PAF: column 1 = read ID
     cut -f1 ${meta.id}.tdna_hits.tsv | sort -u > ids.txt
     seqkit grep -j ${task.cpus} -f ids.txt ${reads} -o ${meta.id}.tdna_reads.fastq.gz
     seqkit stats -a -T ${meta.id}.tdna_reads.fastq.gz > ${meta.id}.tdna_reads.stats.tsv

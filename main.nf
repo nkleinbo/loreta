@@ -14,6 +14,7 @@ include { BLASTN as BLAST_CONTIGS       } from './modules/blastn'
 include { BLASTN as BLAST_READS         } from './modules/blastn'
 include { READ_STATS                    } from './modules/read_stats'
 include { SPLIT_READS                   } from './modules/split_reads'
+include { MAP_TDNA                      } from './modules/map_tdna'
 include { EXTRACT_TDNA_READS            } from './modules/extract_tdna_reads'
 include { FLYE                          } from './modules/flye'
 include { EXTRACT_REGIONS               } from './modules/extract_regions'
@@ -31,6 +32,9 @@ def sampleFromRow(row) {
 
 workflow {
     main:
+    if (!(params.tdna_search in ['blast', 'minimap2'])) {
+        error("--tdna_search must be 'blast' or 'minimap2', got: ${params.tdna_search}")
+    }
     if (!params.input) {
         error("Please provide --input: a samplesheet (.csv with sample,fastq[,assembly]) or a FASTQ glob")
     }
@@ -46,7 +50,10 @@ workflow {
     READ_STATS(reads)
 
     // find T-DNA: in read chunks (read mode) or in the given assembly (assembly mode)
-    SPLIT_READS(reads.filter { meta, _fq -> meta.mode == 'reads' })
+    reads_mode = reads.filter { meta, _fq -> meta.mode == 'reads' }
+    use_minimap2 = params.tdna_search == 'minimap2'
+    MAP_TDNA(reads_mode.filter { _meta, _fq -> use_minimap2 }, file(params.tdna, checkIfExists: true))
+    SPLIT_READS(reads_mode.filter { _meta, _fq -> !use_minimap2 })
     read_chunks = SPLIT_READS.out.chunks.flatMap { meta, files ->
         def list = files instanceof List ? files : [files]
         list.withIndex().collect { f, i -> [meta + [chunk: i + 1, chunks: list.size()], f] }
@@ -61,6 +68,7 @@ workflow {
         .map { meta, tsv -> [groupKey(meta.subMap(['id', 'mode']), meta.chunks), tsv] }
         .groupTuple()
         .map { key, tsvs -> [key.getGroupTarget(), tsvs] }
+        .mix(MAP_TDNA.out.hits.map { meta, paf -> [meta, [paf]] })
         .branch { meta, _tsvs ->
             assembly: meta.mode == 'assembly'
             reads: true

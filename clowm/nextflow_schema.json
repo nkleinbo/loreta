@@ -1,0 +1,280 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema",
+  "$id": "https://raw.githubusercontent.com/nkleinbo/loreta/master/clowm/nextflow_schema.json",
+  "title": "LORETA",
+  "description": "Long Read-based T-DNA insertion Analysis: finds and characterises T-DNA insertions in whole-genome Oxford Nanopore data of plant insertion lines.",
+  "type": "object",
+  "definitions": {
+    "input_output": {
+      "title": "Input/output",
+      "type": "object",
+      "description": "Reads to analyse and where to store the results.",
+      "fa_icon": "fas fa-terminal",
+      "required": [
+        "input",
+        "outdir"
+      ],
+      "properties": {
+        "input": {
+          "type": "string",
+          "description": "Samplesheet (CSV with columns sample,fastq[,assembly]) or a single FASTQ file.",
+          "format": "file-path",
+          "fa_icon": "fas fa-file-csv",
+          "displayName": "Input",
+          "help_text": "One FASTQ file per plant line. A samplesheet lists several lines; the optional column 'assembly' switches a line to assembly mode (T-DNA search in an existing genome assembly instead of a local read assembly). Paths can be S3 links to your bucket (s3://bucket/path/reads.fastq.gz) or HTTPS links."
+        },
+        "outdir": {
+          "type": "string",
+          "description": "Directory for the results.",
+          "format": "directory-path",
+          "fa_icon": "fas fa-folder-open",
+          "displayName": "Output directory"
+        }
+      }
+    },
+    "references": {
+      "title": "References",
+      "type": "object",
+      "description": "Defaults: bundled references for A. thaliana GABI-Kat and SALK lines. Leave empty to use them.",
+      "fa_icon": "fas fa-dna",
+      "properties": {
+        "tdna": {
+          "type": "string",
+          "description": "FASTA file with the T-DNA sequences used to find T-DNA reads (may be gzipped).",
+          "format": "file-path",
+          "fa_icon": "fas fa-file",
+          "displayName": "T-DNA sequences"
+        },
+        "references": {
+          "type": "string",
+          "description": "FASTA file with all sequences expected in the reads, used for annotation: host genome, organelles, T-DNAs, vector backbones, Agrobacterium (may be gzipped).",
+          "format": "file-path",
+          "fa_icon": "fas fa-file",
+          "displayName": "Annotation references"
+        },
+        "feature_map": {
+          "type": "string",
+          "description": "Tab-separated table 'sequence<TAB>type' assigning each reference sequence a type (plant, tdna, vector, LB, RB, agrobac, chloroplast, mitochondria, adapter).",
+          "format": "file-path",
+          "fa_icon": "fas fa-file",
+          "displayName": "Feature map",
+          "help_text": "Junctions are called between 'plant' and 'tdna'/'vector'/'LB'/'RB'. Sequence names must match the FASTA headers of the annotation references. Unlisted sequences are shown as 'other'."
+        }
+      }
+    },
+    "tdna_search": {
+      "title": "T-DNA read search",
+      "type": "object",
+      "description": "How reads containing T-DNA are found.",
+      "fa_icon": "fas fa-magnifying-glass",
+      "properties": {
+        "tdna_search": {
+          "type": "string",
+          "description": "Search method: BLAST (sensitive, default) or minimap2 (about 50x less CPU time, can miss reads with only short T-DNA fragments).",
+          "enum": [
+            "blast",
+            "minimap2"
+          ],
+          "default": "blast",
+          "displayName": "Search method"
+        },
+        "tdna_min_matches": {
+          "type": "integer",
+          "description": "minimap2 search: minimum number of matching bases between read and T-DNA.",
+          "default": 100,
+          "minimum": 1,
+          "displayName": "minimap2: min. matching bases"
+        },
+        "blast_chunk_size": {
+          "type": "string",
+          "description": "BLAST search: bases per BLAST job (K/M/G suffix).",
+          "default": "500M",
+          "hidden": true,
+          "displayName": "BLAST chunk size"
+        },
+        "blast_tdna_args": {
+          "type": "string",
+          "description": "BLAST search: additional blastn parameters.",
+          "default": "-word_size 7 -perc_identity 70 -evalue 1e-50",
+          "hidden": true,
+          "displayName": "blastn parameters (T-DNA search)"
+        }
+      }
+    },
+    "assembly": {
+      "title": "Assembly and mapping",
+      "type": "object",
+      "description": "Local assembly of the T-DNA reads with Flye and mapping of reads to the contigs.",
+      "fa_icon": "fas fa-bars-staggered",
+      "properties": {
+        "flye_mode": {
+          "type": "string",
+          "description": "Flye read type. 'auto' uses nano-hq if the T-DNA reads have a mean quality of at least Q13 (e.g. R10.4), otherwise nano-raw.",
+          "enum": [
+            "auto",
+            "nano-raw",
+            "nano-hq",
+            "nano-corr",
+            "pacbio-raw",
+            "pacbio-corr",
+            "pacbio-hifi"
+          ],
+          "default": "auto",
+          "displayName": "Flye read type"
+        },
+        "flye_args": {
+          "type": "string",
+          "description": "Additional Flye parameters.",
+          "default": "--meta",
+          "displayName": "Flye additional parameters"
+        },
+        "minimap2_preset": {
+          "type": "string",
+          "description": "minimap2 preset for mapping reads.",
+          "default": "map-ont",
+          "hidden": true,
+          "displayName": "minimap2 preset"
+        },
+        "region_flank": {
+          "type": "integer",
+          "description": "Assembly mode: flanking bases cut out around T-DNA hits in the assembly.",
+          "default": 50000,
+          "minimum": 0,
+          "displayName": "Region flanks (assembly mode)"
+        }
+      }
+    },
+    "annotation": {
+      "title": "Annotation and junction calling",
+      "type": "object",
+      "description": "Annotation of contigs and reads and calling of genome/insert junctions.",
+      "fa_icon": "fas fa-tags",
+      "properties": {
+        "blast_annotate_args": {
+          "type": "string",
+          "description": "Additional blastn parameters for the annotation.",
+          "default": "-word_size 11 -perc_identity 70 -evalue 1e-50",
+          "hidden": true,
+          "displayName": "blastn parameters (annotation)"
+        },
+        "min_identity": {
+          "type": "number",
+          "description": "Minimum identity (%) of an annotation hit.",
+          "default": 80,
+          "minimum": 0,
+          "maximum": 100,
+          "displayName": "Min. identity"
+        },
+        "max_overlap": {
+          "type": "integer",
+          "description": "Allowed overlap (bp) between annotation hits on a contig or read.",
+          "default": 20,
+          "minimum": 0,
+          "displayName": "Max. hit overlap"
+        },
+        "min_mapq": {
+          "type": "integer",
+          "description": "Minimum mapping quality of reads mapped to contigs.",
+          "default": 20,
+          "minimum": 0,
+          "maximum": 60,
+          "displayName": "Min. mapping quality"
+        },
+        "min_map_len": {
+          "type": "integer",
+          "description": "Minimum aligned length (bp) of reads mapped to contigs.",
+          "default": 200,
+          "minimum": 0,
+          "displayName": "Min. mapping length"
+        },
+        "max_junction_gap": {
+          "type": "integer",
+          "description": "Maximum unannotated gap (bp) between a genome and an insert hit to call a junction.",
+          "default": 500,
+          "minimum": 0,
+          "displayName": "Max. junction gap"
+        },
+        "junction_window": {
+          "type": "integer",
+          "description": "Junctions closer than this (bp) are clustered.",
+          "default": 100,
+          "minimum": 0,
+          "displayName": "Junction cluster window"
+        },
+        "locus_window": {
+          "type": "integer",
+          "description": "Junction clusters closer than this (bp) form one insertion locus.",
+          "default": 50000,
+          "minimum": 0,
+          "displayName": "Locus window"
+        },
+        "min_support": {
+          "type": "integer",
+          "description": "Reads plus contigs needed for a junction to be reported in a locus.",
+          "default": 2,
+          "minimum": 1,
+          "displayName": "Min. junction support"
+        },
+        "genome_size": {
+          "type": "integer",
+          "description": "Host genome size (bp), only used for the coverage estimate.",
+          "default": 135000000,
+          "minimum": 1,
+          "displayName": "Genome size"
+        }
+      }
+    },
+    "resources": {
+      "title": "Resources",
+      "type": "object",
+      "description": "Upper limits for single jobs.",
+      "fa_icon": "fas fa-microchip",
+      "properties": {
+        "max_cpus": {
+          "type": "integer",
+          "description": "Maximum CPUs per job.",
+          "default": 16,
+          "minimum": 1,
+          "hidden": true
+        },
+        "max_memory": {
+          "type": "string",
+          "description": "Maximum memory per job.",
+          "default": "64.GB",
+          "hidden": true
+        },
+        "max_time": {
+          "type": "string",
+          "description": "Maximum run time per job.",
+          "default": "48.h",
+          "hidden": true
+        },
+        "slurm_queue": {
+          "type": "string",
+          "description": "SLURM partition (profile slurm only).",
+          "hidden": true
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "$ref": "#/definitions/input_output"
+    },
+    {
+      "$ref": "#/definitions/references"
+    },
+    {
+      "$ref": "#/definitions/tdna_search"
+    },
+    {
+      "$ref": "#/definitions/assembly"
+    },
+    {
+      "$ref": "#/definitions/annotation"
+    },
+    {
+      "$ref": "#/definitions/resources"
+    }
+  ]
+}

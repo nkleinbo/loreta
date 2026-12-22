@@ -21,7 +21,9 @@ reads ──chunks──BLAST vs T-DNA──> T-DNA reads ──Flye──> cont
 
 The T-DNA search is the most expensive step. The reads are split into chunks of `--blast_chunk_size`
 bases (default 500M) that are searched as independent jobs, so the search spreads over all cores of a
-machine or over the nodes of a cluster.
+machine or over the nodes of a cluster. With `--tdna_search minimap2` the reads are mapped to the T-DNA
+with minimap2 instead: about 50× less CPU time and the same insertion loci in our tests, but reads that
+contain only short or divergent T-DNA fragments (< ~100 matching bases) can be missed.
 
 With an existing genome assembly (*assembly mode*), the assembly is searched for T-DNA instead,
 regions ±50 kb around the hits are cut out, annotated, and all reads are mapped to them.
@@ -98,6 +100,8 @@ For other species or constructs provide your own files with these options; the s
 | `--outdir` | `results` | output folder |
 | `--flye_mode` | `auto` | Flye read type without `--` (`nano-raw`, `nano-hq`, …); `auto` uses `nano-hq` if the T-DNA reads have a mean quality ≥ Q13 (<5 % error, e.g. R10.4), otherwise `nano-raw` |
 | `--flye_args` | `--meta` | additional Flye options |
+| `--tdna_search` | `blast` | how T-DNA reads are found: `blast` or `minimap2` (≈50× less CPU time, less sensitive for short T-DNA fragments; read mode only) |
+| `--tdna_min_matches` | 100 | minimap2 search: min. matching bases between read and T-DNA |
 | `--blast_chunk_size` | `500M` | bases per BLAST job in the T-DNA search |
 | `--blast_tdna_args` | `-word_size 7 -perc_identity 70 -evalue 1e-50` | BLAST options for the T-DNA search |
 | `--blast_annotate_args` | `-word_size 11 -perc_identity 70 -evalue 1e-50` | BLAST options for the annotation |
@@ -139,6 +143,11 @@ T-DNA repeats are harder: often only one copy is of good quality, and reads runn
 are needed to resolve them. Larger inversions, duplications or translocations (several loci on different
 chromosomes sharing the same contig or reads) may need a look at the complete sequencing run or a
 whole-genome assembly (assembly mode).
+
+## CloWM
+
+The folder `clowm/` contains the parameter schema (`nextflow_schema.json`) and the descriptions used to
+offer LORETA in [CloWM](https://clowm.bi.denbi.de).
 
 ## Citation
 
