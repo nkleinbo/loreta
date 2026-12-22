@@ -42,13 +42,13 @@ Requirements: [Nextflow](https://www.nextflow.io/) ≥ 26.10 and Docker or Appta
 
 ```bash
 # self-test with a small bundled data set
-nextflow run nkleinbo/loreta -r nextflow -profile test,docker
+nextflow run nkleinbo/loreta -profile test,docker
 
 # all FASTQ files in a folder, one line per file (file name = sample name)
 nextflow run nkleinbo/loreta -profile docker --input 'data/*.fastq.gz' --outdir results
 
 # samplesheet
-nextflow run nkleinbo/loreta -profile docker --input samples.csv --outdir results
+nextflow run nkleinbo/loreta -profile docker --samplesheet samples.csv --outdir results
 ```
 
 Add `-resume` to continue an interrupted run without repeating finished steps.
@@ -61,7 +61,7 @@ GK-038B07,data/GK-038B07.fastq.gz,
 GK-040A12,data/GK-040A12.fastq.gz,assemblies/GK-040A12.fasta
 ```
 
-`assembly` is optional. If given, the sample runs in assembly mode (no read assembly). Sample names must
+CSV or TSV (the separator is detected from the header line). `assembly` is optional. If given, the sample runs in assembly mode (no read assembly). Sample names must
 be unique. Reads can be FASTQ or FASTA, gzipped or not; FASTQ is preferred, because without base
 qualities `--flye_mode auto` falls back to `nano-raw`.
 
@@ -100,7 +100,8 @@ For other species or constructs provide your own files with these options; the s
 
 | Parameter | Default | Meaning |
 |---|---|---|
-| `--input` | – | samplesheet (`.csv`) or FASTQ glob |
+| `--input` | – | reads: FASTQ/FASTA file or glob, one sample per file (file name = sample name) |
+| `--samplesheet` | – | instead of `--input`: CSV/TSV with `sample,fastq[,assembly]` |
 | `--outdir` | `results` | output folder |
 | `--flye_mode` | `auto` | Flye read type without `--` (`nano-raw`, `nano-hq`, …); `auto` uses `nano-hq` if the T-DNA reads have a mean quality ≥ Q13 (<5 % error, e.g. R10.4), otherwise `nano-raw` |
 | `--flye_args` | `--meta` | additional Flye options (see [Loci without a contig](#loci-without-a-contig)) |

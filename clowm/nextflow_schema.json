@@ -11,17 +11,24 @@
       "description": "Reads to analyse and where to store the results.",
       "fa_icon": "fas fa-terminal",
       "required": [
-        "input",
         "outdir"
       ],
       "properties": {
         "input": {
           "type": "string",
-          "description": "Samplesheet (CSV with columns sample,fastq[,assembly]) or a single FASTQ file.",
+          "format": "file-path",
+          "fa_icon": "fas fa-file",
+          "displayName": "Reads",
+          "description": "Reads of one plant line (FASTQ or FASTA, gzipped or not). Use either this or a samplesheet.",
+          "help_text": "The file name without extension becomes the sample name. Paths can be S3 links to your bucket (s3://bucket/path/reads.fastq.gz) or HTTPS links."
+        },
+        "samplesheet": {
+          "type": "string",
           "format": "file-path",
           "fa_icon": "fas fa-file-csv",
-          "displayName": "Input",
-          "help_text": "One FASTQ file per plant line. A samplesheet lists several lines; the optional column 'assembly' switches a line to assembly mode (T-DNA search in an existing genome assembly instead of a local read assembly). Paths can be S3 links to your bucket (s3://bucket/path/reads.fastq.gz) or HTTPS links."
+          "displayName": "Samplesheet",
+          "description": "Samplesheet (CSV or TSV) with the columns sample, fastq and optionally assembly, for several lines. Use either this or reads.",
+          "help_text": "One row per plant line. 'fastq' is the reads file (FASTQ or FASTA), the optional column 'assembly' switches a line to assembly mode (T-DNA search in an existing genome assembly instead of a local read assembly). Paths can be S3 links to your bucket (s3://bucket/path/reads.fastq.gz) or HTTPS links."
         },
         "outdir": {
           "type": "string",

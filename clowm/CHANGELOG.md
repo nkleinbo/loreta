@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.1.0
+
+* New parameter `samplesheet` (CSV or TSV, separator detected from the header line); `input` is for reads
+* Exactly one of `input` and `samplesheet` must be given
+
 ## 2.0.0
 
 * Rewritten as Nextflow workflow with one container per tool

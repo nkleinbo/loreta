@@ -30,16 +30,26 @@ def sampleFromRow(row) {
     return [[id: row.sample, mode: asm ? 'assembly' : 'reads'], file(row.fastq, checkIfExists: true), asm]
 }
 
+// samplesheet as CSV or TSV: the separator is taken from the header line, not from the file name
+def readSamplesheet(path) {
+    def sheet = file(path, checkIfExists: true)
+    def sep = sheet.readLines()[0].contains('\t') ? '\t' : ','
+    return sheet.splitCsv(header: true, sep: sep)
+        .findAll { row -> row.values().any { v -> v?.trim() } }
+        .collect { row -> sampleFromRow(row) }
+}
+
 workflow {
     main:
     if (!(params.tdna_search in ['blast', 'minimap2'])) {
         error("--tdna_search must be 'blast' or 'minimap2', got: ${params.tdna_search}")
     }
-    if (!params.input) {
-        error("Please provide --input: a samplesheet (.csv with sample,fastq[,assembly]) or a FASTQ glob")
+    if (!params.input == !params.samplesheet) {
+        error("Please provide either --input (a FASTQ/FASTA file or glob) or --samplesheet (CSV/TSV with sample,fastq[,assembly])")
     }
-    def inputs = params.input.toString().endsWith('.csv')
-        ? file(params.input, checkIfExists: true).splitCsv(header: true).collect { row -> sampleFromRow(row) }
+    def sheet = params.samplesheet ?: (params.input.toString() =~ /\.(csv|tsv)$/ ? params.input : null)
+    def inputs = sheet
+        ? readSamplesheet(sheet)
         : files(params.input, checkIfExists: true).collect { fq -> [[id: fq.simpleName, mode: 'reads'], fq, []] }
     def duplicates = inputs.countBy { s -> s[0].id }.findAll { _id, n -> n > 1 }.keySet()
     if (duplicates) {

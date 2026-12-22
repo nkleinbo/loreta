@@ -2,18 +2,19 @@
 
 ## Input
 
-The input is either a **single FASTQ file** (one plant line) or a **samplesheet** (CSV) for several lines.
-FASTQ files can be gzipped. If you have uploaded your files to a bucket in CloWM, use S3 links; publicly
+The input is either a **single reads file** (*Reads*, one plant line) or a **samplesheet** (*Samplesheet*,
+CSV or TSV) for several lines; give only one of the two. Reads can be FASTQ or FASTA, gzipped or not. If you have uploaded your files to a bucket in CloWM, use S3 links; publicly
 hosted files can be given as HTTPS links.
 
-### Single FASTQ file
+### Single reads file
 
-Select the FASTQ file of one line, e.g. `s3://my-bucket/path/to/GK-038B07.fastq.gz`. The file name without
+Select the reads file of one line, e.g. `s3://my-bucket/path/to/GK-038B07.fastq.gz`. The file name without
 extension becomes the sample name (`GK-038B07`).
 
 ### Samplesheet
 
-A CSV file with the columns `sample` and `fastq` and an optional column `assembly`:
+A CSV or TSV file (comma- or tab-separated) with the columns `sample` and `fastq` and an optional column
+`assembly`:
 
 ```
 sample,fastq,assembly

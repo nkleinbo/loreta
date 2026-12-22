@@ -1,6 +1,7 @@
 {
   "inputParameters": [
-    "input"
+    "input",
+    "samplesheet"
   ],
   "outputParameters": [
     "outdir"
