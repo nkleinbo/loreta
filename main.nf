@@ -38,9 +38,14 @@ workflow {
     if (!params.input) {
         error("Please provide --input: a samplesheet (.csv with sample,fastq[,assembly]) or a FASTQ glob")
     }
-    samples = params.input.toString().endsWith('.csv')
-        ? channel.fromPath(params.input, checkIfExists: true).splitCsv(header: true).map { row -> sampleFromRow(row) }
-        : channel.fromPath(params.input, checkIfExists: true).map { fq -> [[id: fq.simpleName, mode: 'reads'], fq, []] }
+    def inputs = params.input.toString().endsWith('.csv')
+        ? file(params.input, checkIfExists: true).splitCsv(header: true).collect { row -> sampleFromRow(row) }
+        : files(params.input, checkIfExists: true).collect { fq -> [[id: fq.simpleName, mode: 'reads'], fq, []] }
+    def duplicates = inputs.countBy { s -> s[0].id }.findAll { _id, n -> n > 1 }.keySet()
+    if (duplicates) {
+        error("Sample names must be unique, found more than once: ${duplicates.join(', ')}")
+    }
+    samples = channel.fromList(inputs)
 
     css = file("${projectDir}/assets/report.css")
     tdna_db = PREPARE_TDNA_DB(file(params.tdna, checkIfExists: true)).db

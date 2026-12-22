@@ -16,5 +16,10 @@ process SPLIT_READS {
     """
     seqkit fq2fa -j ${task.cpus} ${reads} \\
         | seqkit split2 -j ${task.cpus} --by-length ${params.blast_chunk_size} -O chunks -e .gz
+    # no reads: one empty chunk, so the sample is reported with 0 T-DNA reads instead of failing
+    if ! ls chunks/*.fasta.gz > /dev/null 2>&1; then
+        mkdir -p chunks
+        printf '' | gzip > chunks/empty.part_001.fasta.gz
+    fi
     """
 }

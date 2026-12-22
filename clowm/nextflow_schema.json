@@ -124,7 +124,7 @@
         },
         "flye_args": {
           "type": "string",
-          "description": "Additional Flye parameters.",
+          "description": "Additional Flye parameters. Try '--meta --keep-haplotypes' or no parameters if a locus is supported by reads but has no contig.",
           "default": "--meta",
           "displayName": "Flye additional parameters"
         },

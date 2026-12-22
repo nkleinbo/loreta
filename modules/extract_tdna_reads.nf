@@ -7,7 +7,7 @@ process EXTRACT_TDNA_READS {
     tuple val(meta), path(hits, stageAs: 'hits/*'), path(reads)
 
     output:
-    tuple val(meta), path("${meta.id}.tdna_reads.fastq.gz"), emit: reads
+    tuple val(meta), path("${meta.id}.tdna_reads.fast[aq].gz"), emit: reads
     tuple val(meta), path("${meta.id}.tdna_reads.stats.tsv"), emit: stats
     tuple val(meta), path("${meta.id}.tdna_hits.tsv"), emit: hits
     tuple val("${task.process}"), val('seqkit'), eval("seqkit version | sed 's/seqkit v//'"), topic: versions
@@ -16,7 +16,9 @@ process EXTRACT_TDNA_READS {
     """
     cat hits/* > ${meta.id}.tdna_hits.tsv  # BLAST table or PAF: column 1 = read ID
     cut -f1 ${meta.id}.tdna_hits.tsv | sort -u > ids.txt
-    seqkit grep -j ${task.cpus} -f ids.txt ${reads} -o ${meta.id}.tdna_reads.fastq.gz
-    seqkit stats -a -T ${meta.id}.tdna_reads.fastq.gz > ${meta.id}.tdna_reads.stats.tsv
+    # keep the input format (FASTQ or FASTA reads): Flye recognises it by the file extension
+    if [ "\$(seqkit head -n 1 ${reads} | head -c 1)" = ">" ]; then fmt=fasta; else fmt=fastq; fi
+    seqkit grep -j ${task.cpus} -f ids.txt ${reads} -o ${meta.id}.tdna_reads.\$fmt.gz
+    seqkit stats -a -T ${meta.id}.tdna_reads.\$fmt.gz > ${meta.id}.tdna_reads.stats.tsv
     """
 }

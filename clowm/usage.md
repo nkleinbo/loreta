@@ -28,6 +28,9 @@ where
 * `assembly` (optional) is a genome assembly (FASTA) of the line. Lines with an assembly are analysed in
   *assembly mode*: the assembly is searched for T-DNA instead of assembling the T-DNA reads.
 
+Sample names must be unique. Reads can be FASTQ or FASTA, gzipped or not; FASTQ is preferred, because
+without base qualities the *Flye read type* `auto` falls back to `nano-raw`.
+
 ## Data type
 
 LORETA is made for whole-genome Oxford Nanopore sequencing of single lines. A coverage of about 10–20× of
@@ -52,6 +55,16 @@ Chloroplast	chloroplast
 pGABI1_tdna	tdna
 pGABI1_vec	vector
 ```
+
+## Loci without a contig
+
+Flye assembles only the T-DNA reads, so a locus can end up without a contig even with good read support.
+The usual reason is a long T-DNA array that occurs twice, e.g. at both breakpoints of an inversion: Flye
+collapses the copies into one repeat and stops the contigs there. The reads of such a locus are still
+annotated individually in the report (section *T-DNA reads*). A second run of the affected sample with
+*Flye additional parameters* set to `--meta --keep-haplotypes` (keeps alternative paths) or left empty
+(without `--meta`) can resolve such loci; in our tests no setting was better for all loci, so `--meta`
+stays the default.
 
 ## T-DNA search
 

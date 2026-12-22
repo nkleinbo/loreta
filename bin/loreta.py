@@ -559,7 +559,9 @@ def cmd_report(a):
                 'All alignments are in the BAM file.'
                 + (' Click a read to jump to its T-DNA annotation.' if read_hits else '') + '</p>')
     if not contig_len:
-        body.append('<p class="warn">No contigs available.</p>')
+        body.append('<p class="warn">No contigs available: Flye did not produce an assembly (too few or too '
+                    f'short T-DNA reads); see assembly/{esc(a.sample)}.flye.log.</p>' if a.mode == "reads"
+                    else '<p class="warn">No contigs available: no T-DNA hit in the assembly.</p>')
     for c in sorted(contig_len, key=lambda c: -len(contig_hits.get(c, []))):
         hits = contig_hits.get(c, [])
         info = flye.get(c)

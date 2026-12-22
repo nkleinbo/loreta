@@ -38,7 +38,7 @@ regions ±50 kb around the hits are cut out, annotated, and all reads are mapped
 
 ## Quick start
 
-Requirements: [Nextflow](https://www.nextflow.io/) ≥ 25.10 and Docker or Apptainer/Singularity.
+Requirements: [Nextflow](https://www.nextflow.io/) ≥ 26.10 and Docker or Apptainer/Singularity.
 
 ```bash
 # self-test with a small bundled data set
@@ -61,7 +61,9 @@ GK-038B07,data/GK-038B07.fastq.gz,
 GK-040A12,data/GK-040A12.fastq.gz,assemblies/GK-040A12.fasta
 ```
 
-`assembly` is optional. If given, the sample runs in assembly mode (no read assembly).
+`assembly` is optional. If given, the sample runs in assembly mode (no read assembly). Sample names must
+be unique. Reads can be FASTQ or FASTA, gzipped or not; FASTQ is preferred, because without base
+qualities `--flye_mode auto` falls back to `nano-raw`.
 
 ### Execution profiles
 
@@ -99,7 +101,7 @@ For other species or constructs provide your own files with these options; the s
 | `--input` | – | samplesheet (`.csv`) or FASTQ glob |
 | `--outdir` | `results` | output folder |
 | `--flye_mode` | `auto` | Flye read type without `--` (`nano-raw`, `nano-hq`, …); `auto` uses `nano-hq` if the T-DNA reads have a mean quality ≥ Q13 (<5 % error, e.g. R10.4), otherwise `nano-raw` |
-| `--flye_args` | `--meta` | additional Flye options |
+| `--flye_args` | `--meta` | additional Flye options (see [Loci without a contig](#loci-without-a-contig)) |
 | `--tdna_search` | `blast` | how T-DNA reads are found: `blast` or `minimap2` (≈50× less CPU time, less sensitive for short T-DNA fragments; read mode only) |
 | `--tdna_min_matches` | 100 | minimap2 search: min. matching bases between read and T-DNA |
 | `--blast_chunk_size` | `500M` | bases per BLAST job in the T-DNA search |
@@ -125,7 +127,7 @@ results/
 │   ├── <sample>.report.html    report: loci, annotated contigs with mapped reads, annotated T-DNA reads
 │   ├── <sample>.junctions.tsv  all genome/insert junctions with supporting reads and contigs
 │   ├── <sample>.features.tsv   annotation of contigs and reads (non-overlapping BLAST hits)
-│   ├── <sample>.tdna_reads.fastq.gz
+│   ├── <sample>.tdna_reads.fastq.gz   (.fasta.gz for FASTA input)
 │   ├── assembly/               Flye contigs, assembly_info, log (or regions in assembly mode)
 │   ├── mapping/                reads mapped to the contigs (BAM, for IGV)
 │   └── blast/                  raw BLAST tables
@@ -143,6 +145,20 @@ T-DNA repeats are harder: often only one copy is of good quality, and reads runn
 are needed to resolve them. Larger inversions, duplications or translocations (several loci on different
 chromosomes sharing the same contig or reads) may need a look at the complete sequencing run or a
 whole-genome assembly (assembly mode).
+
+### Loci without a contig
+
+Flye assembles only the T-DNA reads, so a locus can end up without a contig even with good read support.
+The usual reason is a long T-DNA array that occurs twice at (nearly) the same sequence, e.g. at both
+breakpoints of an inversion: Flye collapses the copies into one repeat and stops the contigs there. The
+reads of such a locus are still annotated individually in the report (section *T-DNA reads*) and usually
+show the structure directly. A different Flye mode can resolve such loci, but in our tests every setting
+lost contigs at some other locus, so it is worth a second run for the samples concerned:
+
+```bash
+--flye_args '--meta --keep-haplotypes'   # keeps alternative paths instead of collapsing them
+--flye_args ''                           # without --meta (uniform coverage model)
+```
 
 ## CloWM
 

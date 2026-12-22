@@ -28,7 +28,7 @@
 * `<sample>.features.tsv`: annotation of contigs and reads (selected, non-overlapping BLAST hits).
 
 ### Reads
-* `<sample>.tdna_reads.fastq.gz`: all reads containing T-DNA.
+* `<sample>.tdna_reads.fastq.gz` (`.fasta.gz` for FASTA input): all reads containing T-DNA.
 
 ### Assembly (`assembly/`)
 * `<sample>.contigs.fasta`, `<sample>.assembly_info.txt`, `<sample>.flye.log`: Flye assembly of the T-DNA
