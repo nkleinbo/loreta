@@ -17,7 +17,9 @@
   position) and `insert|genome` (the insert precedes it). Loci that share a contig are marked as possible
   rearrangements (inversion, translocation, duplication).
 * **Contigs**: each contig with its annotation (coloured arrows, hover for details) and the reads mapped
-  to it (dark: aligned part, light: rest of the read).
+  to it, one row per read. A read is shown only on the contig of its best (primary) alignment, with all
+  of its alignments on that contig (dark) and the rest of the read (light). All alignments, including
+  those to other contigs, are in the BAM file.
 * **T-DNA reads**: every read with a T-DNA hit, annotated individually; reads with a junction first.
 
 ### Tables

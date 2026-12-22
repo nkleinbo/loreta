@@ -142,8 +142,15 @@ def parse_sam(path, min_mapq, min_len):
             rstart = int(f[3])
             segs[f[2]].append({"read": f[0], "rstart": rstart, "rend": rstart + ref_len - 1,
                                "lead": lead, "trail": trail, "qlen": lead + q_aln + trail,
-                               "strand": "-" if flag & 16 else "+", "mapq": mapq})
+                               "strand": "-" if flag & 16 else "+", "mapq": mapq, "supp": bool(flag & 0x800)})
     return segs
+
+
+def place_reads(segments):
+    """Keep each read only on the contig of its primary alignment (its best mapping), with all of its
+    alignments on that contig. Supplementary-only hits on other contigs (e.g. shared T-DNA) are dropped."""
+    home = {s["read"]: c for c, segs in segments.items() for s in segs if not s["supp"]}
+    return {c: [s for s in segs if home.get(s["read"]) == c] for c, segs in segments.items()}
 
 
 # ----------------------------------------------------------------------------- analysis
@@ -156,8 +163,12 @@ def select_hits(hits, min_identity, max_overlap):
             by_query[h["qaccver"]].append(h)
     selected = {}
     for q, qhits in by_query.items():
+        # ties between identical references go to the reference that explains most of the query
+        total = defaultdict(float)
+        for h in qhits:
+            total[h["saccver"]] += h["bitscore"]
         keep = []
-        for h in sorted(qhits, key=lambda x: (-x["bitscore"], x["qstart"])):
+        for h in sorted(qhits, key=lambda x: (-x["bitscore"], -total[x["saccver"]], x["saccver"], x["qstart"])):
             ok = all(min(h["qend"], k["qend"]) - max(h["qstart"], k["qstart"]) + 1 <= max_overlap
                      for k in keep)
             if ok:
@@ -262,7 +273,11 @@ def arrow(x1, x2, y, h, forward, cls, title):
     return f'<polygon class="{cls}" points="{p}"><title>{esc(title)}</title></polygon>'
 
 
-def svg_track(length, hits, ftype, segments=None, width=1000, max_rows=300):
+def read_anchor(read):
+    return "r-" + re.sub(r"[^A-Za-z0-9_.:-]", "_", read)
+
+
+def svg_track(length, hits, ftype, segments=None, links=(), width=1000, max_rows=300):
     margin, axis_y = 20, 52
     scale = (width - 2 * margin) / max(length, 1)
 
@@ -289,24 +304,31 @@ def svg_track(length, hits, ftype, segments=None, width=1000, max_rows=300):
         by_read = defaultdict(list)
         for s in segments:
             by_read[s["read"]].append(s)
-        order = sorted(by_read, key=lambda r: -max(s["rend"] - s["rstart"] for s in by_read[r]))
-        y, rows = 108, 0
-        for read in order:
+        # one row per read: the unaligned rest of the read (light) is taken from the primary alignment,
+        # all alignments of the read on this contig are drawn on the same row
+        def primary(r):
+            return next((s for s in by_read[r] if not s["supp"]), by_read[r][0])
+        order = sorted(by_read, key=lambda r: -(primary(r)["rend"] - primary(r)["rstart"]))
+        y = 108
+        for read in order[:max_rows]:
+            p = primary(read)
+            ext1 = max(1, p["rstart"] - p["lead"])
+            ext2 = min(length, p["rend"] + p["trail"])
+            if read in links:
+                parts.append(f'<a href="#{read_anchor(read)}"><rect class="rowhit" x="{x(ext1):.1f}" y="{y - 3}" '
+                             f'width="{max(x(ext2) - x(ext1), 2):.1f}" height="6"/>')
+            parts.append(f'<line class="readext" x1="{x(ext1):.1f}" y1="{y}" x2="{x(ext2):.1f}" y2="{y}"/>')
             for s in sorted(by_read[read], key=lambda s: s["rstart"]):
-                if rows >= max_rows:
-                    break
-                ext1 = max(1, s["rstart"] - s["lead"])
-                ext2 = min(length, s["rend"] + s["trail"])
-                parts.append(f'<line class="readext" x1="{x(ext1):.1f}" y1="{y}" x2="{x(ext2):.1f}" y2="{y}"/>')
-                title = (f'{read} ({s["strand"]}, MAPQ {s["mapq"]})\ncontig {s["rstart"]:,}-{s["rend"]:,}\n'
+                kind = "supplementary" if s["supp"] else "primary"
+                title = (f'{read} ({kind}, {s["strand"]}, MAPQ {s["mapq"]})\ncontig {s["rstart"]:,}-{s["rend"]:,}\n'
                          f'read length {s["qlen"]:,}')
                 cls = "aln" if s["strand"] == "+" else "aln rev"
                 parts.append(arrow(x(s["rstart"]), x(s["rend"]), y, 3, s["strand"] == "+", cls, title))
-                y += 5
-                rows += 1
-            y += 2
-        if rows >= max_rows:
-            parts.append(f'<text x="{margin}" y="{y + 12}">… only the first {max_rows} alignments are drawn</text>')
+            if read in links:
+                parts.append("</a>")
+            y += 6
+        if len(order) > max_rows:
+            parts.append(f'<text x="{margin}" y="{y + 12}">… only the first {max_rows} of {len(order)} reads are drawn</text>')
             y += 16
         height = y + 6
     return (f'<svg viewBox="0 0 {width} {height}" width="{width}" height="{height}" '
@@ -329,13 +351,27 @@ def fmt(v, digits=1):
     return esc(str(v))
 
 
+# open a collapsed <details> when a link jumps to it (or to something inside it)
+OPEN_TARGET_JS = """
+function openTarget() {
+  var id = decodeURIComponent(location.hash.slice(1));
+  var el = id && document.getElementById(id);
+  if (!el) return;
+  for (var d = el; d; d = d.parentElement) if (d.tagName === 'DETAILS') d.open = true;
+  el.scrollIntoView({block: 'start'});
+}
+window.addEventListener('hashchange', openTarget);
+window.addEventListener('load', openTarget);
+"""
+
+
 def page(title, subtitle, body, css):
     return (f'<!doctype html><html lang="en"><head><meta charset="utf-8">'
             f'<meta name="viewport" content="width=device-width, initial-scale=1">'
             f'<title>{esc(title)}</title><style>{css}</style></head><body>'
             f'<header><h1>{esc(title)}</h1><div class="sub">{subtitle}</div></header>'
             f'<main>{body}<footer>Generated by LORETA on {datetime.now():%Y-%m-%d %H:%M}</footer></main>'
-            f'</body></html>\n')
+            f'<script>{OPEN_TARGET_JS}</script></body></html>\n')
 
 
 def cards(items):
@@ -417,6 +453,7 @@ def cmd_report(a):
     read_hits = select_hits(read_blast(a.read_hits), a.min_identity, a.max_overlap)
     read_len = {h["qaccver"]: h["qlen"] for hs in read_hits.values() for h in hs if "qlen" in h}
     segments = parse_sam(a.mappings, a.min_mapq, a.min_map_len)
+    placed = place_reads(segments)  # for display: each read only on its best contig
     flye = read_flye_info(a.assembly_info)
     raw = read_seqkit_stats(a.read_stats)
     tdna = read_seqkit_stats(a.tdna_stats)
@@ -512,35 +549,45 @@ def cmd_report(a):
 
     title = "Contigs (Flye assembly of T-DNA reads)" if a.mode == "reads" else "Assembly regions around T-DNA hits"
     body.append(f"<h2>{title}</h2>")
+    body.append('<p class="muted">Top: annotated features (arrow = orientation on the reference; hover for '
+                'coordinates and identity). Below: reads mapped to the contig, one row per read, shown only on '
+                'the contig of their best (primary) alignment: '
+                '<span class="sw sw-fwd"></span> aligned, forward strand '
+                '<span class="sw sw-rev"></span> aligned, reverse strand '
+                '<span class="sw sw-ext"></span> unaligned rest of the read. '
+                'Several aligned pieces in one row = the read is split, e.g. across inverted T-DNA copies. '
+                'All alignments are in the BAM file.'
+                + (' Click a read to jump to its T-DNA annotation.' if read_hits else '') + '</p>')
     if not contig_len:
         body.append('<p class="warn">No contigs available.</p>')
     for c in sorted(contig_len, key=lambda c: -len(contig_hits.get(c, []))):
         hits = contig_hits.get(c, [])
         info = flye.get(c)
         extra = f', coverage {info["cov"]}×, circular: {info["circular"]}' if info else ""
-        n_reads = len({s["read"] for s in segments.get(c, [])})
+        n_reads = len({s["read"] for s in placed.get(c, [])})
         chain = " ".join(badge(h["saccver"], ftype(h["saccver"])) for h in hits)
         body.append(f'<div class="box" id="c-{esc(c)}"><h3>{esc(c)}</h3>'
-                    f'<p class="muted">length {contig_len[c]:,} bp{extra}, {n_reads} mapped reads</p>'
+                    f'<p class="muted">length {contig_len[c]:,} bp{extra}, {n_reads} reads with their best mapping here</p>'
                     f'<p>{chain}</p>')
-        body.append(svg_track(contig_len[c], hits, ftype, segments.get(c)))
+        body.append(svg_track(contig_len[c], hits, ftype, placed.get(c), links=read_hits or ()))
         if hits:
             body.append(f"<details><summary>{len(hits)} annotated features</summary>{hit_table(hits, ftype)}</details>")
         body.append("</div>")
 
     if read_hits:
-        on_contig = {s["read"] for segs in segments.values() for s in segs}
+        home = {s["read"]: c for c, segs in placed.items() for s in segs}
         junction_reads = {j["query"] for j in junctions if j["source"] == "read"}
         body.append(f"<h2>T-DNA reads ({len(read_hits)})</h2>")
         body.append('<p class="muted">All reads with a T-DNA hit, annotated individually. Reads with a '
-                    'genome/insert junction come first. ✔ = read maps to a contig.</p>')
+                    'genome/insert junction come first. ↑ contig = jumps back to the contig the read maps '
+                    'best to.</p>')
         order = sorted(read_hits, key=lambda r: (r not in junction_reads, -read_len.get(r, 0)))
         for r in order:
             hits = read_hits[r]
             chain = " ".join(badge(h["saccver"], ftype(h["saccver"])) for h in hits)
-            mark = "✔ " if r in on_contig else ""
-            body.append(f'<details><summary>{mark}<b>{esc(r)}</b> '
-                        f'<span class="muted">{read_len.get(r, 0):,} bp</span> {chain}</summary>')
+            back = (f' <a class="back" href="#c-{esc(home[r])}">↑ {esc(home[r])}</a>' if r in home else "")
+            body.append(f'<details id="{read_anchor(r)}"><summary><b>{esc(r)}</b> '
+                        f'<span class="muted">{read_len.get(r, 0):,} bp</span> {chain}{back}</summary>')
             body.append(svg_track(read_len.get(r, max(h["qend"] for h in hits)), hits, ftype))
             body.append(hit_table(hits, ftype) + "</details>")
 

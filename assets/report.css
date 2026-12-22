@@ -50,4 +50,12 @@ svg .feat:hover, svg .aln:hover { stroke: #000; stroke-width: 1; }
 .ft-plant { fill: var(--plant); background: var(--plant); }
 .ft-chloroplast { fill: var(--chloroplast); background: var(--chloroplast); }
 .ft-mitochondria { fill: var(--mitochondria); background: var(--mitochondria); }
+.sw { display: inline-block; width: 22px; height: 4px; vertical-align: middle; margin: 0 2px 0 6px; }
+.sw-fwd { background: #444; }
+.sw-rev { background: #777; }
+.sw-ext { background: #c8ccd0; height: 2px; }
 footer { color: var(--muted); font-size: 12px; margin-top: 40px; }
+.rowhit { fill: transparent; cursor: pointer; }
+a:hover > .rowhit { fill: rgba(37, 99, 235, .15); }
+details:target { border-color: #2563eb; box-shadow: 0 0 0 2px rgba(37, 99, 235, .25); }
+a.back { font-size: .85em; margin-left: 8px; text-decoration: none; }
