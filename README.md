@@ -85,7 +85,9 @@ included in `assets/references`:
 
 * `--tdna` – T-DNA sequences used to find reads (`tdna.fas.gz`)
 * `--references` – all sequences expected in the reads, used for annotation (`all_fasta.fas.gz`:
-  T-DNAs, vector backbones, *A. thaliana* chromosomes, chloroplast, mitochondria, *A. tumefaciens*)
+  T-DNAs, vector backbones, *A. thaliana* chromosomes, chloroplast, mitochondria, and the
+  *A. fabrum* (*A. tumefaciens*) C58 genome: both chromosomes and plasmid pAtC58, without the Ti plasmid;
+  NC_003062.2, NC_003063.2, NC_003064.2)
 * `--feature_map` – tab-separated `sequence<TAB>type` table that assigns each reference sequence a type
   (`plant`, `tdna`, `vector`, `LB`, `RB`, `agrobac`, `chloroplast`, `mitochondria`, `adapter`). The type
   determines the colour in the report and which junctions are called (between `plant` and
